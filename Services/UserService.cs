@@ -13,25 +13,35 @@ namespace MyWebApi.Services
         {
             _context = context;
         }
-        public async Task<List<UserDto>> GetAll()
+        public async Task<PagedResultDto<UserDto>> GetAll(int page, int pageSize)
         {
             try
             {
+                var query = _context.Users.AsQueryable();
+                // Total records (before pagination)
+                var totalCount = await query.CountAsync();
                 // Fetch users from database
-                var users = await _context.Users
+                // Pagination
+                var users = await query
                     .OrderBy(u => u.Id)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(u => new UserDto
+                    {
+                        Id = u.Id,
+                        FullName = u.FullName,
+                        Email = u.Email,
+                        CreatedAt = u.CreatedAt
+                    })
                     .ToListAsync();
 
-                // Map to DTO - do this synchronously
-                var userDtos = users.Select(u => new UserDto
+                return new PagedResultDto<UserDto>
                 {
-                    Id = u.Id,
-                    FullName = u.FullName,
-                    Email = u.Email,
-                    CreatedAt = u.CreatedAt
-                }).ToList();
-
-                return userDtos;
+                    Items = users,
+                    TotalCount = totalCount,
+                    Page = page,
+                    PageSize = pageSize
+                };
             }
             catch (Exception ex)
             {

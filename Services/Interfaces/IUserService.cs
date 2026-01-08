@@ -4,6 +4,6 @@ namespace MyWebApi.Services.Interfaces
 {
     public interface IUserService
     {
-        Task<List<UserDto>> GetAll();
+        Task<PagedResultDto<UserDto>> GetAll(int page, int pageSize);
     }
 }

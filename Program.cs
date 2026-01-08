@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MyWebApi.Database;
+using MyWebApi.Helpers;
+using MyWebApi.Middlewares;
 using MyWebApi.Services;
 using MyWebApi.Services.Interfaces;
 using System.Text;
@@ -24,7 +26,7 @@ namespace MyWebApi
             {
                 options.SwaggerDoc("v1", new OpenApiInfo
                 {
-                    Title = "Infinite Investments APIs",
+                    Title = "MyWebApiSolution",
                     Version = "v1"
                 });
                 options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme()
@@ -55,7 +57,7 @@ namespace MyWebApi
                         ValidIssuer = builder.Configuration["Jwt:Issuer"],
                         ValidAudience = builder.Configuration["Jwt:Audience"],
                         IssuerSigningKey = new SymmetricSecurityKey(
-                            Encoding.UTF8.GetBytes(s: builder.Configuration["Jwt:Key"])
+                            Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"])
                         )
                     };
                 });
@@ -63,6 +65,7 @@ namespace MyWebApi
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddScoped<IOrderService, OrderService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<JwtTokenHelper>();
 
             builder.Services.AddDbContext<LibraryDbContext>(options =>
                 options.UseSqlServer(
@@ -77,10 +80,10 @@ namespace MyWebApi
                 app.UseSwaggerUI();
             }
 
+            app.UseMiddleware<ExceptionMiddleware>();
             app.UseHttpsRedirection();
             app.UseAuthentication();
             app.UseAuthorization();
-
             app.MapControllers();
             app.Run();
         }

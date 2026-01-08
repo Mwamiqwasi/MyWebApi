@@ -1,27 +1,24 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using MyWebApi.Database;
 using MyWebApi.Database.Entities;
 using MyWebApi.DTOs;
+using MyWebApi.Helpers;
 using MyWebApi.Services.Interfaces;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 
 namespace MyWebApi.Services
 {
     public class AuthService : IAuthService
     {
+        private readonly JwtTokenHelper _jwtTokenHelper;
         private readonly LibraryDbContext _context;
         private readonly PasswordHasher<User> _passwordHasher;
-        private readonly IConfiguration _config;
 
-        public AuthService(IConfiguration config, LibraryDbContext context
-        )
+        public AuthService(JwtTokenHelper jwtTokenHelper, LibraryDbContext context)
         {
-            _config = config;
             _context = context;
+            _jwtTokenHelper = jwtTokenHelper;
             _passwordHasher = new PasswordHasher<User>();
         }
 
@@ -33,7 +30,8 @@ namespace MyWebApi.Services
             var user = new User
             {
                 FullName = dto.FullName,
-                Email = dto.Email
+                Email = dto.Email,
+                Role = "User"
             };
 
             user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
@@ -54,57 +52,7 @@ namespace MyWebApi.Services
             if (result == PasswordVerificationResult.Failed)
                 throw new Exception("Invalid credentials");
 
-            // JWT will be added next step
-            var claims = new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), // Important: Add user ID
-                new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Name, user.FullName), // Add full name if needed
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()) // Unique token ID
-            };
-
-            var key = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(_config["Jwt:Key"])
-            );
-
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            var token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"],
-                audience: _config["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddHours(1),
-                signingCredentials: creds
-            );
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
+            return _jwtTokenHelper.GenerateToken(user);
         }
-
-        //public string Login(LoginDto dto)
-        //{
-        //    if (dto.Username != "admin" || dto.Password != "123")
-        //        return null;
-
-        //    var claims = new[]
-        //    {
-        //    new Claim(ClaimTypes.Name, dto.Username)
-        //};
-
-        //    var key = new SymmetricSecurityKey(
-        //        Encoding.UTF8.GetBytes(_config["Jwt:Key"])
-        //    );
-
-        //    var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        //    var token = new JwtSecurityToken(
-        //        issuer: _config["Jwt:Issuer"],
-        //        audience: _config["Jwt:Audience"],
-        //        claims: claims,
-        //        expires: DateTime.Now.AddHours(1),
-        //        signingCredentials: creds
-        //    );
-
-        //    return new JwtSecurityTokenHandler().WriteToken(token);
-        //}
     }
 }
